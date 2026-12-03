@@ -19,6 +19,7 @@ Thay đổi so với bản trước:
   - Ghi nguồn dữ liệu từng khung (pass2_src_real/mirror: 0=crop, 1=fallback Pass 1, 2=thiếu)
     và thêm flag vào flags_per_frame.
   - Bỏ qua crop quá nhỏ; chặn lỗi index khi số khung thực tế khác metadata.
+  - Chế độ flip bù lệch hệ thống ~0.0101*h_crop px theo trục x (--flip_shift_ratio).
   - Loại kết quả crop nếu tâm người phát hiện lệch quá xa tâm ROI (chống bắt nhầm người kia).
 """
 
@@ -312,6 +313,7 @@ def run_split_pipeline(
     median_win: int = 9,
     max_gap: int = 15,
     min_crop: int = 32,
+    flip_shift_ratio: float = 0.0101,
     filter_cutoff: float = 6.0,
     filter_conf: float = 0.3,
 ) -> Tuple[str, str]:
@@ -412,6 +414,9 @@ def run_split_pipeline(
                         km = _slice_kpts(km_full).copy()
                         if split_mode == "flip":
                             km[:, 0] = (w_c - 1.0) - km[:, 0]
+                            # Bù lệch hệ thống của ViTPose khi suy luận trên ảnh lật
+                            # (đo: x lệch ~ -0.0101 * chiều cao crop, ở pad=0.25).
+                            km[:, 0] += flip_shift_ratio * h_c
                             km = _swap_lr_23(km)
                         km[:, 0] += x0
                         km[:, 1] += y0
@@ -501,6 +506,7 @@ def run_split_pipeline(
         "roi_pad": pad,
         "roi_median_win": median_win,
         "roi_max_gap": max_gap,
+        "flip_shift_ratio": flip_shift_ratio if split_mode == "flip" else 0.0,
     }
     save_assigned_2d(
         output_path=raw_out_path,
@@ -586,6 +592,11 @@ def main() -> None:
         help="Cạnh crop tối thiểu (px); nhỏ hơn thì bỏ qua khung đó",
     )
     parser.add_argument(
+        "--flip_shift_ratio", type=float, default=0.0101,
+        help="Hệ số bù x sau un-flip (nhân chiều cao crop). Đo ở pad=0.25; đặt 0 để tắt, "
+             "hiệu chỉnh lại nếu đổi trọng số hoặc --pad",
+    )
+    parser.add_argument(
         "--verify_against",
         type=str,
         default=None,
@@ -607,6 +618,7 @@ def main() -> None:
         median_win=args.median_win,
         max_gap=args.max_gap,
         min_crop=args.min_crop,
+        flip_shift_ratio=args.flip_shift_ratio,
     )
     if args.verify_against:
         _verify_against_ref(raw_path, args.verify_against)
