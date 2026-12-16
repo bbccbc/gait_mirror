@@ -519,12 +519,20 @@ def run_split_pipeline(
         metadata=metadata_dict,
     )
 
-    # Bổ sung các key phụ (ROI, nguồn dữ liệu) vào file raw mà không đổi key chuẩn
+    # Bổ sung các key phụ (ROI, nguồn dữ liệu) vào file raw mà không đổi key chuẩn.
+    # 03_reconstruct_dlt.py đọc data["fps"] ở top-level nên ghi sẵn các scalar metadata.
     with np.load(raw_out_path, allow_pickle=True) as z:
         payload = {k: z[k] for k in z.files}
-    if extra_payload:
-        payload.update(extra_payload)
-        np.savez_compressed(raw_out_path, **payload)
+    for key, val in (
+        ("fps", np.float64(meta.fps)),
+        ("total_frames", np.int64(T)),
+        ("width", np.int64(meta.width)),
+        ("height", np.int64(meta.height)),
+        ("duration_s", np.float64(meta.duration_s)),
+    ):
+        payload.setdefault(key, val)
+    payload.update(extra_payload)
+    np.savez_compressed(raw_out_path, **payload)
 
     # Chạy bộ lọc chuẩn của repo (filter_keypoints_pipeline) -> *_filtered.npz
     real_filt, mask_real = filter_keypoints_pipeline(
