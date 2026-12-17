@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gaitmirror"
+version = "0.1.0"
+description = "Markerless monocular 3D gait analysis with a planar mirror (YOLO, ViTPose, mirror-constrained DLT)"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "scipy",
+    "pyyaml",
+    "opencv-python",
+    "pandas",
+    "matplotlib",
+]
+
+[project.optional-dependencies]
+# Bước 01/01b: easy_ViTPose không có trên PyPI, cài riêng:
+#   pip install git+https://github.com/JunkyByte/easy_ViTPose.git
+extract2d = ["torch", "ultralytics", "tqdm"]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

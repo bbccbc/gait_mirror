@@ -64,19 +64,34 @@ NEG_CONTROLS = ["NEG_FLIP", "NEG_SWAP"]
 NEG_CONTROL_CVS = ["leave_person_out"]          # chỉ chạy kiểm soát âm ở các CV này (tốn thời gian)
 NOHARM_DCMC = -0.02                              # tiêu chí không làm hại: ΔCMC_shape >= -0.02 và MAE <= baseline
 
-VIDS = [f"IMG_{i}" for i in range(8385, 8393)]
-PERSON = {v: ("A" if int(v[-2:]) <= 88 else "B") for v in VIDS}
-H_TRUE = {v: (1.64 if PERSON[v] == "A" else 1.57) for v in VIDS}
-DIR_SIGN = {v: (+1 if int(v[-1]) % 2 else -1) for v in VIDS}
+# --- Danh sách video / người / chiều đi ---
+# Mặc định = pilot IMG_8385..8392 (giữ nguyên kết quả cũ). Với dữ liệu mới: đặt biến môi trường
+# GM_DATASET=<đường dẫn dataset.json> (xem scripts/dataset_example.json).
+_DS_PATH = os.environ.get("GM_DATASET")
+if _DS_PATH:
+    _ds = json.load(open(_DS_PATH, encoding="utf-8"))
+    VIDS = list(_ds["videos"])
+    PERSON = {v: str(_ds["person"][v]) for v in VIDS}
+    H_TRUE = {v: float(_ds["height_m"][PERSON[v]]) for v in VIDS}           # chiều cao theo người (m)
+    DIR_SIGN = {v: int(_ds["dir_sign"][v]) for v in VIDS}                   # +1 = xuôi (xa -> gần cam), -1 = ngược
+    FOLDS_PAIR = [dict(người=f["person"], train=tuple(f["train"]), test=tuple(f["test"])) for f in _ds["folds_pair"]]
+    REPEAT_PAIRS = [tuple(p) for p in _ds["repeat_pairs"]]
+    DIR_PAIRS = [tuple(p) for p in _ds["dir_pairs"]]                        # (xuôi, ngược)
+else:
+    VIDS = [f"IMG_{i}" for i in range(8385, 8393)]
+    PERSON = {v: ("A" if int(v[-2:]) <= 88 else "B") for v in VIDS}
+    H_TRUE = {v: (1.64 if PERSON[v] == "A" else 1.57) for v in VIDS}
+    DIR_SIGN = {v: (+1 if int(v[-1]) % 2 else -1) for v in VIDS}
+    FOLDS_PAIR = [
+        dict(người="A", train=("IMG_8385", "IMG_8386"), test=("IMG_8387", "IMG_8388")),
+        dict(người="A", train=("IMG_8387", "IMG_8388"), test=("IMG_8385", "IMG_8386")),
+        dict(người="B", train=("IMG_8389", "IMG_8390"), test=("IMG_8391", "IMG_8392")),
+        dict(người="B", train=("IMG_8391", "IMG_8392"), test=("IMG_8389", "IMG_8390")),
+    ]
+    REPEAT_PAIRS = [("IMG_8385", "IMG_8387"), ("IMG_8386", "IMG_8388"), ("IMG_8389", "IMG_8391"), ("IMG_8390", "IMG_8392")]
+    DIR_PAIRS = [("IMG_8385", "IMG_8386"), ("IMG_8387", "IMG_8388"), ("IMG_8389", "IMG_8390"), ("IMG_8391", "IMG_8392")]   # (xuôi, ngược)
 FWD_VIDS = tuple(v for v in VIDS if DIR_SIGN[v] > 0)
-FOLDS_PAIR = [
-    dict(người="A", train=("IMG_8385", "IMG_8386"), test=("IMG_8387", "IMG_8388")),
-    dict(người="A", train=("IMG_8387", "IMG_8388"), test=("IMG_8385", "IMG_8386")),
-    dict(người="B", train=("IMG_8389", "IMG_8390"), test=("IMG_8391", "IMG_8392")),
-    dict(người="B", train=("IMG_8391", "IMG_8392"), test=("IMG_8389", "IMG_8390")),
-]
-REPEAT_PAIRS = [("IMG_8385", "IMG_8387"), ("IMG_8386", "IMG_8388"), ("IMG_8389", "IMG_8391"), ("IMG_8390", "IMG_8392")]
-DIR_PAIRS = [("IMG_8385", "IMG_8386"), ("IMG_8387", "IMG_8388"), ("IMG_8389", "IMG_8390"), ("IMG_8391", "IMG_8392")]   # (xuôi, ngược)
+PERSONS = tuple(sorted(set(PERSON.values())))   # pilot: ("A", "B")
 
 
 def make_folds(cv):
@@ -86,7 +101,7 @@ def make_folds(cv):
     if cv == "lopo_pair":
         return [(f"{f['người']}_test_{f['test'][0]}_{f['test'][-1]}_pair", f["train"], f["test"]) for f in FOLDS_PAIR]
     if cv == "leave_person_out":
-        return [(f"person_{ng}_out", tuple(v for v in VIDS if PERSON[v] != ng), tuple(v for v in VIDS if PERSON[v] == ng)) for ng in ("A", "B")]
+        return [(f"person_{ng}_out", tuple(v for v in VIDS if PERSON[v] != ng), tuple(v for v in VIDS if PERSON[v] == ng)) for ng in PERSONS]
     if cv == "forward_only":
         return [("train_forward_only", FWD_VIDS, tuple(VIDS))]
     raise ValueError(cv)
@@ -669,7 +684,7 @@ def side_asym(CYall, conds):
 
 def no_harm(PT_rep, PT_dir, conds):
     allp = pd.concat([PT_rep, PT_dir]); rows = []
-    for ng in ("A", "B"):
+    for ng in PERSONS:
         for jn in JN:
             for sd in SIDES:
                 def st(c):
@@ -689,7 +704,7 @@ def summary_blocks(conds, PT_rep, PT_dir):
     """OPP = |ngược−xuôi| TB (2 bên, 2 cặp); lặp = |lệch giữa 2 video cùng chiều| (sàn nhiễu); CMC_shape TB mọi cặp."""
     rows = []
     for c in conds:
-        for ng in ("A", "B"):
+        for ng in PERSONS:
             for jn in JN:
                 sel = lambda PT: PT[(PT["điều_kiện"] == c) & (PT["người"] == ng) & (PT["khớp"] == jn)]
                 d, r = sel(PT_dir), sel(PT_rep); both = pd.concat([d, r])
@@ -811,7 +826,7 @@ for cv in CV_RUNS:
     plot_opp(cv, PT_dir, conds, PLOT / "fig_opp_per_pair.png")
 
     # ---- CHỈ IN PHẦN CẦN ĐỌC ----
-    order = [(ng, jn) for ng in ("A", "B") for jn in JN]
+    order = [(ng, jn) for ng in PERSONS for jn in JN]
     for col, title in (("OPP", "OPP = |ngược − xuôi| (độ), TB 2 bên & 2 cặp (nhỏ = tốt)"),
                        ("lặp", "Sàn nhiễu = |lệch giữa 2 video cùng chiều| (độ)"),
                        ("CMC_shape", "CMC_shape TB mọi cặp (lớn = tốt)")):
