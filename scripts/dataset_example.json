@@ -1,0 +1,16 @@
+{
+  "videos": ["IMG_8385", "IMG_8386", "IMG_8387", "IMG_8388", "IMG_8389", "IMG_8390", "IMG_8391", "IMG_8392"],
+  "person": {"IMG_8385": "A", "IMG_8386": "A", "IMG_8387": "A", "IMG_8388": "A",
+             "IMG_8389": "B", "IMG_8390": "B", "IMG_8391": "B", "IMG_8392": "B"},
+  "height_m": {"A": 1.64, "B": 1.57},
+  "dir_sign": {"IMG_8385": 1, "IMG_8386": -1, "IMG_8387": 1, "IMG_8388": -1,
+               "IMG_8389": 1, "IMG_8390": -1, "IMG_8391": 1, "IMG_8392": -1},
+  "folds_pair": [
+    {"person": "A", "train": ["IMG_8385", "IMG_8386"], "test": ["IMG_8387", "IMG_8388"]},
+    {"person": "A", "train": ["IMG_8387", "IMG_8388"], "test": ["IMG_8385", "IMG_8386"]},
+    {"person": "B", "train": ["IMG_8389", "IMG_8390"], "test": ["IMG_8391", "IMG_8392"]},
+    {"person": "B", "train": ["IMG_8391", "IMG_8392"], "test": ["IMG_8389", "IMG_8390"]}
+  ],
+  "repeat_pairs": [["IMG_8385", "IMG_8387"], ["IMG_8386", "IMG_8388"], ["IMG_8389", "IMG_8391"], ["IMG_8390", "IMG_8392"]],
+  "dir_pairs": [["IMG_8385", "IMG_8386"], ["IMG_8387", "IMG_8388"], ["IMG_8389", "IMG_8390"], ["IMG_8391", "IMG_8392"]]
+}

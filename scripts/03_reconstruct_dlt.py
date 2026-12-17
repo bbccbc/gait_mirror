@@ -272,9 +272,17 @@ def main() -> int:
                          f"{mirror.shape}; cần (T, {N_JOINTS}, 3).")
     t_len = real.shape[0]
     zeros = np.zeros((t_len, N_JOINTS), bool)
-    real_mask = np.asarray(data["real_mask"], bool) if "real_mask" in data.files else zeros
-    mirror_mask = (np.asarray(data["mirror_mask"], bool)
-                   if "mirror_mask" in data.files else zeros)
+    # 01b ghi interp_mask_real/interp_mask_mirror; tên cũ real_mask/mirror_mask vẫn được nhận.
+    def _load_mask(names):
+        for nm in names:
+            if nm in data.files:
+                return np.asarray(data[nm], bool)
+        LOG.warning("Không thấy mask nội suy %s trong %s: coi mọi điểm là điểm đo thật "
+                    "(điểm nội suy sẽ không bị tăng sigma).", names, args.input_npz)
+        return zeros
+
+    real_mask = _load_mask(("interp_mask_real", "real_mask"))
+    mirror_mask = _load_mask(("interp_mask_mirror", "mirror_mask"))
 
     und_real = system.undistort_points(real[..., :2])
     common = dict(
